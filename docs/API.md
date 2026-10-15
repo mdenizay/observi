@@ -229,6 +229,14 @@ Create tokens for scripts and integrations; they act with the permissions of the
 curl -H "Authorization: Bearer obs_…" https://status.example.com/api/monitors
 ```
 
+## Group feeds
+A feed token (`obsf_…`) is bound to one group and can only read that group, so another site can show its status without a login.
+- `GET /api/feeds` (superadmin) → list of `{id, name, group_id, group_name, prefix, created_at, last_used_at}`
+- `POST /api/feeds` `{name, group_id}` (superadmin) → `{id, token}` — the token is shown only once
+- `DELETE /api/feeds/:id` (superadmin)
+- CLI, without a login: `observi feed-add <group> <name>` prints a new token
+- `GET /api/feed` with `Authorization: Bearer obsf_…` → `{group, generated_at, summary: {total, up, down, pending, paused, maintenance, avg_uptime_24h}, monitors: [...], incidents: [...]}`. Monitors carry status, latency, 24h uptime, certificate/domain expiry and recent beats; hostnames, ports and tags are left out.
+
 ## Dashboard overview
 - `GET /api/overview/heatmap?range=24h|7d|30d` → `{range, from, to, bucket_ms, buckets, items: [{id, name, group_name, uptime, cells}]}`.
   `cells` has one character per time bucket (oldest first): `u` up, `w` partly down, `d` down (half or more of the checks failed),

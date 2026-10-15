@@ -128,6 +128,7 @@ pub fn router() -> Router<AppState> {
         .merge(crate::domain::router())
         .merge(crate::report::router())
         .merge(crate::security::router())
+        .merge(crate::feed::router())
         .merge(crate::overview::router())
         .merge(crate::setup::router())
         .fallback(|| async { ApiError::NotFound })
@@ -315,7 +316,7 @@ async fn ensure_visible(st: &AppState, user: &User, id: i64) -> ApiResult<()> {
     }
 }
 
-fn summary_json(st: &AppState, m: &Monitor, look: &Lookups, beats: usize) -> Value {
+pub(crate) fn summary_json(st: &AppState, m: &Monitor, look: &Lookups, beats: usize) -> Value {
     let live = st.live.read().unwrap_or_else(|e| e.into_inner());
     let uptime = st.uptime24.read().unwrap_or_else(|e| e.into_inner()).get(&m.id).copied();
     let l = live.get(&m.id);
@@ -381,12 +382,12 @@ fn state_domain(st: &AppState, m: &Monitor) -> Value {
 }
 
 /// Names and labels attached to monitors, loaded once per request.
-struct Lookups {
+pub(crate) struct Lookups {
     groups: std::collections::HashMap<i64, String>,
     tags: std::collections::HashMap<i64, Vec<String>>,
 }
 
-fn lookups(c: &rusqlite::Connection) -> anyhow::Result<Lookups> {
+pub(crate) fn lookups(c: &rusqlite::Connection) -> anyhow::Result<Lookups> {
     let mut st = c.prepare_cached("SELECT id, name FROM groups")?;
     let groups = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
     Ok(Lookups { groups, tags: crate::tags::tags_map(c)? })

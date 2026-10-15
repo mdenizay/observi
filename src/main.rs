@@ -7,6 +7,7 @@ mod cert;
 mod check;
 mod db;
 mod domain;
+mod feed;
 mod i18n;
 mod maintenance;
 mod models;
@@ -45,6 +46,7 @@ Usage:
                                           Create a user (password from OBSERVI_PASSWORD
                                           or generated and printed)
   observi passwd <username>               Reset a password (same password rules)
+  observi feed-add <group> <name>         Create a read-only feed token for one group (printed once)
   observi import-kuma <kuma.db>           Import HTTP/keyword/port monitors from Uptime Kuma
   observi self-update [--version vX.Y.Z] [--restart]
                                           Download and install a release (run as root)
@@ -123,6 +125,12 @@ fn main() -> Result<()> {
             if generated {
                 println!("Password: {password}");
             }
+            Ok(())
+        }
+        Some("feed-add") => {
+            let (Some(group), Some(name)) = (args.get(1), args.get(2)) else { bail!("{USAGE}") };
+            let token = db.blocking(|c| feed::create_for_group_name(c, group, name))?;
+            println!("Feed token (shown once): {token}");
             Ok(())
         }
         Some("import-kuma") => {
