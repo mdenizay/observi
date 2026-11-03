@@ -128,7 +128,7 @@ async fn heatmap(State(st): State<AppState>, AuthUser(user): AuthUser, Query(q):
     let map = match cached {
         Some(m) => m,
         None => {
-            let fresh = Arc::new(st.db.call(move |c| compute(c, range, hours, buckets, now)).await?);
+            let fresh = Arc::new(st.db.read(move |c| compute(c, range, hours, buckets, now)).await?);
             st.heatmaps.0.lock().unwrap_or_else(|e| e.into_inner()).insert(range, (now, fresh.clone()));
             fresh
         }

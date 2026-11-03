@@ -305,7 +305,7 @@ async fn visible_ids(st: &AppState, user: &User) -> ApiResult<Option<HashSet<i64
         return Ok(None);
     }
     let uid = user.id;
-    let ids = st.db.call(move |c| models::user_visible_ids(c, uid)).await?;
+    let ids = st.db.read(move |c| models::user_visible_ids(c, uid)).await?;
     Ok(Some(ids.into_iter().collect()))
 }
 
@@ -395,7 +395,7 @@ pub(crate) fn lookups(c: &rusqlite::Connection) -> anyhow::Result<Lookups> {
 
 async fn list_monitors(State(st): State<AppState>, AuthUser(user): AuthUser) -> ApiResult<Json<Vec<Value>>> {
     let visible = visible_ids(&st, &user).await?;
-    let (monitors, groups) = st.db.call(|c| Ok((models::list_monitors(c)?, lookups(c)?))).await?;
+    let (monitors, groups) = st.db.read(|c| Ok((models::list_monitors(c)?, lookups(c)?))).await?;
     Ok(Json(
         monitors
             .iter()
@@ -1128,7 +1128,7 @@ fn group_name(name: Option<String>) -> ApiResult<Option<String>> {
 }
 
 async fn list_groups(State(st): State<AppState>, Admin(_): Admin) -> ApiResult<Json<Value>> {
-    let groups = st.db.call(|c| models::list_groups(c)).await?;
+    let groups = st.db.read(|c| models::list_groups(c)).await?;
     Ok(Json(json!(groups)))
 }
 
@@ -1232,7 +1232,7 @@ struct UpdateUserReq {
 async fn list_users(State(st): State<AppState>, Admin(_): Admin) -> ApiResult<Json<Vec<Value>>> {
     let users = st
         .db
-        .call(|c| {
+        .read(|c| {
             let mut stmt =
                 c.prepare_cached("SELECT id, username, name, role, created_at, email FROM users ORDER BY name COLLATE NOCASE")?;
             let rows = stmt
@@ -1464,7 +1464,7 @@ async fn send_credentials(st: &AppState, cfg: &notify::SmtpCfg, headers: &Header
 }
 
 async fn mail_status(State(st): State<AppState>, Admin(_): Admin) -> ApiResult<Json<Value>> {
-    let available = st.db.call(|c| notify::smtp_for_system_mail(c)).await?.is_some();
+    let available = st.db.read(|c| notify::smtp_for_system_mail(c)).await?.is_some();
     Ok(Json(json!({ "available": available })))
 }
 

@@ -1,12 +1,22 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 
-/// Single SQLite connection guarded by a mutex. Every call runs on the
-/// blocking pool so the async runtime never stalls on disk I/O.
+/// One writer connection plus a few read-only ones (WAL lets readers run beside
+/// the writer), each guarded by a mutex. Every call runs on the blocking pool
+/// so the async runtime never stalls on disk I/O.
 #[derive(Clone)]
-pub struct Db(Arc<Mutex<Connection>>);
+pub struct Db(Arc<Pool>);
+
+struct Pool {
+    writer: Mutex<Connection>,
+    readers: Vec<Mutex<Connection>>,
+    next: AtomicUsize,
+}
+
+const READERS: usize = 3;
 
 pub(crate) const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS users (
@@ -230,10 +240,36 @@ impl Db {
         )?;
         conn.execute_batch(SCHEMA)?;
         migrate(&conn)?;
-        Ok(Db(Arc::new(Mutex::new(conn))))
+        let readers = (0..READERS)
+            .map(|_| {
+                let r = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
+                r.execute_batch("PRAGMA busy_timeout = 5000; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -8000;")?;
+                Ok(Mutex::new(r))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Db(Arc::new(Pool { writer: Mutex::new(conn), readers, next: AtomicUsize::new(0) })))
     }
 
-    /// Run a closure against the connection on the blocking thread pool.
+    /// Run a read-only closure on one of the reader connections, so slow reads
+    /// (heat map, lists) never queue behind writes or each other.
+    pub async fn read<T, F>(&self, f: F) -> Result<T>
+    where
+        F: FnOnce(&Connection) -> Result<T> + Send + 'static,
+        T: Send + 'static,
+    {
+        let pool = self.0.clone();
+        tokio::task::spawn_blocking(move || {
+            let n = pool.readers.len();
+            let start = pool.next.fetch_add(1, Ordering::Relaxed) % n;
+            let guard = (0..n)
+                .find_map(|i| pool.readers[(start + i) % n].try_lock().ok())
+                .unwrap_or_else(|| pool.readers[start].lock().unwrap_or_else(|e| e.into_inner()));
+            f(&guard)
+        })
+        .await?
+    }
+
+    /// Run a closure against the writer connection on the blocking thread pool.
     pub async fn call<T, F>(&self, f: F) -> Result<T>
     where
         F: FnOnce(&mut Connection) -> Result<T> + Send + 'static,
@@ -241,7 +277,7 @@ impl Db {
     {
         let db = self.0.clone();
         tokio::task::spawn_blocking(move || {
-            let mut conn = db.lock().unwrap_or_else(|e| e.into_inner());
+            let mut conn = db.writer.lock().unwrap_or_else(|e| e.into_inner());
             f(&mut conn)
         })
         .await?
@@ -249,7 +285,7 @@ impl Db {
 
     /// Synchronous access, for CLI commands that run before the server starts.
     pub fn blocking<T>(&self, f: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
-        let mut conn = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut conn = self.0.writer.lock().unwrap_or_else(|e| e.into_inner());
         f(&mut conn)
     }
 }
