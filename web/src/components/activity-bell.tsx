@@ -98,9 +98,9 @@ export function ActivityBell() {
     <div ref={rootRef} className="relative">
       <Button
         ref={btnRef}
-        variant="ghost"
+        variant="outline"
         size="icon-sm"
-        className="relative"
+        className="relative rounded-xl border-border bg-card/60"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={unread > 0 ? `${t('act.open')} — ${t('act.unreadBadge', { count: unread })}` : t('act.open')}
@@ -117,7 +117,7 @@ export function ActivityBell() {
         <div
           role="dialog"
           aria-label={t('act.title')}
-          className="bg-popover text-popover-foreground shadow-pop z-50 flex max-h-[min(32rem,80dvh)] flex-col overflow-hidden rounded-xl border max-sm:fixed max-sm:inset-x-3 max-sm:top-14 sm:absolute sm:top-full sm:right-0 sm:mt-2 sm:w-96"
+          className="bg-popover text-popover-foreground shadow-pop z-50 flex max-h-[min(32rem,80dvh)] flex-col overflow-hidden rounded-2xl border max-sm:fixed max-sm:inset-x-3 max-sm:top-16 sm:absolute sm:top-full sm:right-0 sm:mt-2 sm:w-96"
         >
           <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
             <h2 className="text-sm font-semibold">{t('act.title')}</h2>

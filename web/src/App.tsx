@@ -1,5 +1,5 @@
 import { Suspense, useEffect } from 'react'
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Toaster } from 'sonner'
 import { ErrorBoundary } from '@/components/error-boundary'
@@ -41,6 +41,12 @@ function UnauthorizedBridge() {
   return null
 }
 
+/** Remounts the edit form when navigating between two monitors. */
+function EditMonitorRoute() {
+  const { id } = useParams()
+  return <MonitorFormPage key={id ?? 'edit'} />
+}
+
 export function App() {
   const { resolved } = useTheme()
   useBrandHead()
@@ -63,7 +69,7 @@ export function App() {
             <Route path="/settings" element={<SettingsPage />} />
             <Route element={<RequireSuperadmin />}>
               <Route path="/monitors/new" element={<MonitorFormPage key="new" />} />
-              <Route path="/monitors/:id/edit" element={<MonitorFormPage key="edit" />} />
+              <Route path="/monitors/:id/edit" element={<EditMonitorRoute />} />
               <Route path="/groups" element={<GroupsPage />} />
               <Route path="/maintenance" element={<MaintenancePage />} />
               <Route path="/users" element={<UsersPage />} />

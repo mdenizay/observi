@@ -39,6 +39,11 @@ function setState(s: ApplyState) {
 let pollTimer: ReturnType<typeof setTimeout> | undefined
 // Lets the poller push fresh update status into the react-query cache.
 let pushInfo: ((i: UpdateInfo) => void) | null = null
+const subscribeState = (cb: () => void) => {
+  listeners.add(cb)
+  return () => listeners.delete(cb)
+}
+const getState = () => state
 
 const POLL_MS = 3000
 const TIMEOUT_MS = 5 * 60_000
@@ -93,17 +98,14 @@ function watchForNewVersion(target: string | null) {
 
 export function useApplyUpdate() {
   const qc = useQueryClient()
-  const snap = useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb)
-      return () => listeners.delete(cb)
-    },
-    () => state,
-    () => state,
-  )
+  const snap = useSyncExternalStore(subscribeState, getState, getState)
 
   useEffect(() => {
-    pushInfo = (i) => qc.setQueryData(updateKey, i)
+    const fn = (i: UpdateInfo) => qc.setQueryData(updateKey, i)
+    pushInfo = fn
+    return () => {
+      if (pushInfo === fn) pushInfo = null
+    }
   }, [qc])
 
   const apply = useCallback(async () => {
@@ -127,9 +129,12 @@ export function useApplyUpdate() {
 
 /** If the server already reports an update in progress (started elsewhere), follow it. */
 export function useFollowServerUpdate(info: UpdateInfo | undefined) {
+  // Subscribe to the phase too: after a timeout, "Check again" resets the phase
+  // to idle while the server still reports updating, and polling must restart.
+  const snap = useSyncExternalStore(subscribeState, getState, getState)
   useEffect(() => {
-    if (info?.state === 'updating' && state.phase === 'idle') watchForNewVersion(info.latest)
-  }, [info?.state, info?.latest])
+    if (info?.state === 'updating' && snap.phase === 'idle') watchForNewVersion(info.latest)
+  }, [info?.state, info?.latest, snap.phase])
 }
 
 /**

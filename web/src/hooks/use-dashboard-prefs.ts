@@ -42,8 +42,13 @@ export function useDashboardPrefs() {
     ref.current = prefs
   }, [prefs])
   useEffect(() => {
-    if (serverRaw !== undefined) writeLocalPrefs(normalizePrefs(serverRaw))
-  }, [serverRaw])
+    // Only seed localStorage from the server while the user has no local
+    // edits in this session and no save is waiting; a background refetch must
+    // not overwrite fresh local customization.
+    if (serverRaw !== undefined && local === null && pending === null) {
+      writeLocalPrefs(normalizePrefs(serverRaw))
+    }
+  }, [serverRaw, local])
 
   const update = useCallback(
     (fn: (p: DashboardPrefs) => DashboardPrefs) => {

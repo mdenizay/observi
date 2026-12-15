@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
 
 function WidgetCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Card className="gap-0 overflow-hidden py-0">
+    <Card className="glass glow-br gap-0 overflow-hidden rounded-2xl py-0">
       <h2 className="px-4 pt-4 pb-2 text-sm font-semibold sm:px-5">{title}</h2>
       {children}
     </Card>
@@ -22,7 +22,10 @@ function WidgetCard({ title, children }: { title: string; children: React.ReactN
 }
 
 const rowCls =
-  'hover:bg-accent/50 focus-visible:bg-accent/60 flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors outline-none sm:px-5'
+  'pill-row focus-visible:ring-ring/50 w-full text-left outline-none focus-visible:ring-[3px] rounded-2xl [&:hover>.pill-seg]:border-border-strong'
+const tileCls = 'pill-seg flex size-10 shrink-0 items-center justify-center'
+const bodyCls = 'pill-seg flex min-w-0 flex-1 flex-col justify-center px-3 py-1.5'
+const valCls = 'pill-seg num flex shrink-0 items-center rounded-full px-3 text-xs whitespace-nowrap'
 
 function Empty({ text }: { text: string }) {
   return <p className="text-muted-foreground px-5 pt-1 pb-6 text-center text-sm">{text}</p>
@@ -62,20 +65,22 @@ export function ExpiringSoon({ monitors, onOpen }: { monitors: MonitorSummary[] 
       ) : items.length === 0 ? (
         <Empty text={t('widget.expiringEmpty')} />
       ) : (
-        <ul className="pb-2">
+        <ul className="grid gap-1.5 px-3 pb-3 sm:px-4">
           {items.map((x) => {
             const Icon = x.kind === 'ssl' ? Lock : Globe
             return (
               <li key={x.key}>
                 <button type="button" onClick={() => onOpen(x.monitorId)} className={rowCls}>
-                  <Icon className="text-muted-foreground size-4 shrink-0" />
-                  <span className="min-w-0 flex-1">
+                  <span className={tileCls}>
+                    <Icon className="text-muted-foreground size-4" />
+                  </span>
+                  <span className={bodyCls}>
                     <span className="block truncate text-sm font-medium">{x.name}</span>
                     <span className="text-muted-foreground block truncate text-xs">
                       {t(x.kind === 'ssl' ? 'widget.kindSsl' : 'widget.kindDomain')} · {formatDate(x.expires)}
                     </span>
                   </span>
-                  <Badge variant={x.status === 'expired' || x.days < 0 ? 'down' : x.status === 'expiring' ? 'pending' : 'muted'} className="num shrink-0">
+                  <Badge variant={x.status === 'expired' || x.days < 0 ? 'down' : x.status === 'expiring' ? 'pending' : 'muted'} className="num my-auto shrink-0 rounded-full px-3 py-1">
                     {x.days < 0 ? t('widget.expired') : t('widget.daysLeft', { n: x.days })}
                   </Badge>
                 </button>
@@ -107,21 +112,23 @@ export function RecentIncidents({ onOpen }: { onOpen: (id: number) => void }) {
       ) : list.length === 0 ? (
         <Empty text={t('widget.incidentsEmpty')} />
       ) : (
-        <ul className="pb-2">
+        <ul className="grid gap-1.5 px-3 pb-3 sm:px-4">
           {list.map((a) => {
             const st = kindStyle[a.kind]
             const { title, sub } = describeActivity(a, t, lang)
             return (
               <li key={a.id}>
-                <button type="button" onClick={() => onOpen(a.monitor_id)} className={cn(rowCls, 'items-start')}>
-                  <span className={cn('mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full', st.cls)}>
-                    <st.icon className="size-4" />
+                <button type="button" onClick={() => onOpen(a.monitor_id)} className={rowCls}>
+                  <span className={tileCls}>
+                    <span className={cn('flex size-7 items-center justify-center rounded-full', st.cls)}>
+                      <st.icon className="size-4" />
+                    </span>
                   </span>
-                  <span className="min-w-0 flex-1">
+                  <span className={bodyCls}>
                     <span className="block text-sm leading-snug font-medium [overflow-wrap:anywhere]">{title}</span>
                     {sub && <span className="text-muted-foreground mt-0.5 block text-xs [overflow-wrap:anywhere]">{sub}</span>}
                   </span>
-                  <span className="text-muted-foreground shrink-0 pt-0.5 text-xs whitespace-nowrap">{formatRelative(a.t, now)}</span>
+                  <span className={cn(valCls, 'text-muted-foreground my-auto h-7')}>{formatRelative(a.t, now)}</span>
                 </button>
               </li>
             )
@@ -155,16 +162,20 @@ export function SlowestMonitors({ monitors, onOpen }: { monitors: MonitorSummary
       ) : top.length === 0 ? (
         <Empty text={t('widget.slowestEmpty')} />
       ) : (
-        <ul className="pb-2">
+        <ul className="grid gap-1.5 px-3 pb-3 sm:px-4">
           {top.map((m) => (
             <li key={m.id}>
               <button type="button" onClick={() => onOpen(m.id)} className={rowCls}>
-                <span className={cn('size-2 shrink-0 rounded-full', statusDot[m.status])} />
-                <span className="w-32 min-w-0 shrink-0 truncate text-sm font-medium sm:w-48">{m.name}</span>
-                <span className="bg-muted h-1.5 min-w-0 flex-1 overflow-hidden rounded-full" aria-hidden>
-                  <span className="bg-primary/60 block h-full rounded-full" style={{ width: `${Math.max(3, ((m.latency_ms ?? 0) / max) * 100)}%` }} />
+                <span className={tileCls}>
+                  <span className={cn('size-2.5 rounded-full', statusDot[m.status])} />
                 </span>
-                <span className="num text-muted-foreground w-16 shrink-0 text-right text-xs">{formatLatency(m.latency_ms)}</span>
+                <span className={bodyCls}>
+                  <span className="block truncate text-sm font-medium">{m.name}</span>
+                  <span className="bg-muted mt-1 block h-1 overflow-hidden rounded-full" aria-hidden>
+                    <span className="bg-primary/70 block h-full rounded-full" style={{ width: `${Math.max(3, ((m.latency_ms ?? 0) / max) * 100)}%` }} />
+                  </span>
+                </span>
+                <span className={cn(valCls, 'text-foreground my-auto h-7')}>{formatLatency(m.latency_ms)}</span>
               </button>
             </li>
           ))}

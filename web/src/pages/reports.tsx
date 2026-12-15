@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Loader2, RefreshCw, Send } from 'lucide-react'
@@ -38,7 +38,7 @@ function uptimeTone(v: number | null) {
 
 function Stat({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
   return (
-    <div className="bg-card shadow-card min-w-0 rounded-xl border px-4 py-3">
+    <div className="glass shadow-card min-w-0 rounded-2xl border px-4 py-3">
       <div className="text-muted-foreground truncate text-xs font-medium">{label}</div>
       {loading ? <Skeleton className="mt-1.5 h-7 w-20" /> : <div className="num mt-1 truncate text-2xl font-semibold">{value}</div>}
     </div>
@@ -129,15 +129,14 @@ function UptimeTab() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="bg-muted flex rounded-lg border p-0.5" role="radiogroup" aria-label={t('rep.period')}>
+        <div className="flex gap-1.5" role="group" aria-label={t('rep.period')}>
           {([7, 30, 90] as const).map((n) => (
             <button
               key={n}
               type="button"
-              role="radio"
-              aria-checked={days === n}
+              aria-pressed={days === n}
               onClick={() => setDays(n)}
-              className={cn('text-muted-foreground rounded-md px-3 py-1.5 text-sm font-medium transition-colors', days === n && 'bg-card text-foreground shadow-xs')}
+              className={cn('chip cursor-pointer transition-colors', days !== n && 'text-muted-foreground hover:text-foreground')}
             >
               {t(n === 7 ? 'range.7d' : n === 30 ? 'range.30d' : 'rep.d90')}
             </button>
@@ -268,6 +267,8 @@ function ExpiryTab() {
   const domains = useQuery({ queryKey: ['domains'], queryFn: api.domains, select: (d) => d.items, staleTime: 60_000 })
   const [filter, setFilter] = useState<'all' | 'expiring' | 'expired'>('all')
   const [checking, setChecking] = useState(false)
+  const recheckTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(recheckTimer.current), [])
 
   const rows = useMemo<ExpiryRow[]>(() => {
     const out: ExpiryRow[] = []
@@ -286,8 +287,10 @@ function ExpiryTab() {
     try {
       await api.domainsCheck()
       toast.message(t('rep.rechecking'))
-      setTimeout(() => {
+      clearTimeout(recheckTimer.current)
+      recheckTimer.current = setTimeout(() => {
         qc.invalidateQueries({ queryKey: ['domains'] })
+        qc.invalidateQueries({ queryKey: ['monitors'] })
         setChecking(false)
       }, 5000)
     } catch (e) {
@@ -301,20 +304,19 @@ function ExpiryTab() {
     return <Badge variant={s === 'ok' ? 'up' : s === 'expiring' ? 'pending' : s === 'expired' ? 'down' : 'muted'}>{label}</Badge>
   }
   const loading = monitors.isPending || domains.isPending
-  const failed = domains.isError
+  const failed = domains.isError || monitors.isError
 
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="bg-muted flex rounded-lg border p-0.5" role="radiogroup" aria-label={t('rep.exStatus')}>
+        <div className="flex gap-1.5" role="group" aria-label={t('rep.exStatus')}>
           {(['all', 'expiring', 'expired'] as const).map((f) => (
             <button
               key={f}
               type="button"
-              role="radio"
-              aria-checked={filter === f}
+              aria-pressed={filter === f}
               onClick={() => setFilter(f)}
-              className={cn('text-muted-foreground rounded-md px-3 py-1.5 text-sm font-medium transition-colors', filter === f && 'bg-card text-foreground shadow-xs')}
+              className={cn('chip cursor-pointer transition-colors', filter !== f && 'text-muted-foreground hover:text-foreground')}
             >
               {t(f === 'all' ? 'common.all' : f === 'expiring' ? 'rep.exExpiring' : 'rep.exExpired')}
             </button>
@@ -337,9 +339,16 @@ function ExpiryTab() {
         ) : failed ? (
           <div className="flex flex-wrap items-center gap-3 p-4 text-sm">
             <span className="text-muted-foreground min-w-0 flex-1">
-              {t('rep.failed')} {errorMessage(domains.error)}
+              {t('rep.failed')} {errorMessage(domains.error ?? monitors.error)}
             </span>
-            <Button size="sm" variant="outline" onClick={() => domains.refetch()}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                domains.refetch()
+                if (monitors.isError) monitors.refetch()
+              }}
+            >
               {t('common.retry')}
             </Button>
           </div>

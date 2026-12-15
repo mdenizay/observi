@@ -320,6 +320,13 @@ export function PasskeysCard() {
       <CardContent className="grid gap-4">
         {q.isPending ? (
           <Skeleton className="h-12 w-full" />
+        ) : q.isError ? (
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="text-destructive min-w-0 flex-1">{t('errors.internal')}</span>
+            <Button size="sm" variant="outline" onClick={() => q.refetch()}>
+              {t('common.retry')}
+            </Button>
+          </div>
         ) : items.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t('passkey.empty')}</p>
         ) : (

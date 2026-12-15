@@ -3,7 +3,6 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { Activity, Beat, BeatEvent, Monitor, MonitorSummary } from '@/lib/types'
 
 const MAX_LIST_BEATS = 50
-let heatTimer: ReturnType<typeof setTimeout> | undefined
 
 // ---- connection status (for the "Live" indicator) ----
 export type LiveStatus = 'connecting' | 'live' | 'reconnecting'
@@ -14,15 +13,12 @@ function setLiveStatus(s: LiveStatus) {
   liveStatus = s
   statusListeners.forEach((l) => l())
 }
+const subscribeStatus = (cb: () => void) => {
+  statusListeners.add(cb)
+  return () => statusListeners.delete(cb)
+}
 export function useLiveStatus(): LiveStatus {
-  return useSyncExternalStore(
-    (cb) => {
-      statusListeners.add(cb)
-      return () => statusListeners.delete(cb)
-    },
-    () => liveStatus,
-    () => 'connecting',
-  )
+  return useSyncExternalStore(subscribeStatus, () => liveStatus, () => 'connecting')
 }
 
 function applyBeat(qc: QueryClient, ev: BeatEvent) {
@@ -33,6 +29,8 @@ function applyBeat(qc: QueryClient, ev: BeatEvent) {
     if (!old) return old
     return old.map((m) => {
       if (m.id !== ev.monitor_id) return m
+      // Ignore an older beat (lagged stream / slow initial fetch).
+      if (typeof m.last_check === 'number' && ev.t < m.last_check) return m
       const prevBeat = m.beats[m.beats.length - 1]
       if (m.status !== ev.status || (prevBeat && prevBeat.s !== ev.s)) statusChanged = true
       return {
@@ -46,9 +44,11 @@ function applyBeat(qc: QueryClient, ev: BeatEvent) {
     })
   })
 
-  qc.setQueryData<Monitor>(['monitor', ev.monitor_id], (old) =>
-    old ? { ...old, status: ev.status, latency_ms: ev.l, last_check: ev.t, message: ev.m } : old,
-  )
+  qc.setQueryData<Monitor>(['monitor', ev.monitor_id], (old) => {
+    if (!old) return old
+    if (typeof old.last_check === 'number' && ev.t < old.last_check) return old
+    return { ...old, status: ev.status, latency_ms: ev.l, last_check: ev.t, message: ev.m }
+  })
 
   // ['heartbeats', id, hours] — append and drop points outside the window.
   for (const [key, data] of qc.getQueriesData<Beat[]>({ queryKey: ['heartbeats', ev.monitor_id] })) {
@@ -77,6 +77,7 @@ export function useLiveUpdates(enabled: boolean) {
     let retry: ReturnType<typeof setTimeout> | undefined
     let hadError = false
     let disposed = false
+    let heatTimer: ReturnType<typeof setTimeout> | undefined
 
     const connect = () => {
       es = new EventSource('/api/events')
@@ -84,7 +85,9 @@ export function useLiveUpdates(enabled: boolean) {
         setLiveStatus('live')
         if (hadError) {
           // Resync anything missed while disconnected.
-          qc.invalidateQueries({ queryKey: ['monitors'] })
+          for (const key of [['monitors'], ['monitor'], ['heatmap'], ['activity'], ['events'], ['stats'], ['heartbeats']]) {
+            qc.invalidateQueries({ queryKey: key })
+          }
           hadError = false
         }
       })
@@ -130,6 +133,7 @@ export function useLiveUpdates(enabled: boolean) {
       setLiveStatus('connecting')
       disposed = true
       clearTimeout(retry)
+      clearTimeout(heatTimer)
       es?.close()
     }
   }, [enabled, qc])

@@ -49,7 +49,7 @@ export function Tabs<T extends string>({
           >
             {tab.label}
             <span
-              className={cn('absolute inset-x-2 bottom-0 h-0.5 rounded-full transition-colors', active ? 'bg-foreground' : 'bg-transparent')}
+              className={cn('absolute inset-x-3 bottom-0 h-0.5 rounded-full transition-colors', active ? 'bg-primary' : 'bg-transparent')}
               aria-hidden
             />
           </button>

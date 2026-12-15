@@ -109,6 +109,10 @@ function BrandingCard() {
   const qc = useQueryClient()
   const brand = useBrand()
   const [name, setName] = useState(brand.name)
+  // Brand data can resolve after the first render; keep the input in sync.
+  useEffect(() => {
+    setName(brand.name)
+  }, [brand.name])
   const [nameError, setNameError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)

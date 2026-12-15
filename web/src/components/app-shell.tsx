@@ -38,52 +38,84 @@ const admin: NavItem[] = [
   settingsItem,
 ]
 
-function NavItemLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
+function NavItemLink({ item, onNavigate, rail = false }: { item: NavItem; onNavigate?: () => void; rail?: boolean }) {
   const { t } = useI18n()
+  const label = t(item.labelKey)
   return (
     <NavLink
       to={item.to}
       end={item.end}
       onClick={onNavigate}
+      title={rail ? label : undefined}
+      aria-label={rail ? label : undefined}
       className={({ isActive }) =>
         cn(
-          'text-muted-foreground hover:text-foreground hover:bg-sidebar-active/60 focus-visible:ring-ring/50 flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors duration-150 outline-none focus-visible:ring-[3px]',
-          isActive && 'bg-sidebar-active text-foreground hover:bg-sidebar-active',
+          'text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring/50 flex items-center transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] outline-none focus-visible:ring-[3px]',
+          rail ? 'mx-auto size-11 justify-center rounded-2xl' : 'h-9 gap-2.5 rounded-xl px-3 text-[13px] font-medium',
+          isActive &&
+            'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground ' +
+              (rail ? 'shadow-[0_8px_24px_-8px_var(--primary)]' : 'shadow-[0_10px_28px_-14px_var(--primary)]'),
         )
       }
     >
       {({ isActive }) => (
         <>
-          <item.icon className={cn('size-4', isActive ? 'text-foreground' : 'text-muted-foreground')} />
-          {t(item.labelKey)}
+          <item.icon className={cn(rail ? 'size-5' : 'size-4', isActive ? 'text-primary-foreground' : 'text-muted-foreground')} strokeWidth={1.75} />
+          {rail ? <span className="sr-only">{label}</span> : label}
         </>
       )}
     </NavLink>
   )
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent({ onNavigate, rail = false }: { onNavigate?: () => void; rail?: boolean }) {
   const { t } = useI18n()
   const isAdmin = useIsAdmin()
-  const section = (label: string, items: NavItem[]) => (
-    <div className="flex flex-col gap-0.5">
-      <div className="text-muted-foreground/80 px-2.5 pt-4 pb-1.5 text-xs font-medium">{label}</div>
+  const section = (label: string, items: NavItem[], first = false) => (
+    <div className="flex flex-col gap-1">
+      {rail ? (
+        !first && <div role="separator" className="bg-border mx-auto my-2 h-px w-8" />
+      ) : (
+        <div className="text-muted-foreground/70 px-3 pt-4 pb-1.5 text-[10px] font-semibold tracking-[0.18em] uppercase">{label}</div>
+      )}
       {items.map((it) => (
-        <NavItemLink key={it.to} item={it} onNavigate={onNavigate} />
+        <NavItemLink key={it.to} item={it} onNavigate={onNavigate} rail={rail} />
       ))}
     </div>
   )
+  if (rail) {
+    const main = isAdmin ? admin.filter((i) => i !== settingsItem) : []
+    return (
+      <div className="flex h-full flex-col items-stretch py-3">
+        <div className="flex h-12 shrink-0 items-center justify-center">
+          <Logo compact onNavigate={onNavigate} />
+        </div>
+        <nav className="scrollbar-thin flex flex-1 flex-col overflow-y-auto px-3 pb-2">
+          {section(t('nav.section.monitoring'), isAdmin ? monitoring : [monitoring[0]], true)}
+          {isAdmin && section(t('nav.section.admin'), main)}
+        </nav>
+        <div className="flex flex-col items-stretch gap-1 px-3">
+          {isAdmin && <UpdateNotice compact />}
+          <NavItemLink item={settingsItem} rail />
+          <div className="bg-border mx-auto my-1.5 h-px w-8" />
+          <div className="flex justify-center pb-1">
+            <UserMenu compact side="right" />
+          </div>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-14 shrink-0 items-center px-4">
+      <div className="flex h-16 shrink-0 items-center px-5">
         <Logo onNavigate={onNavigate} />
       </div>
-      <nav className="scrollbar-thin flex flex-1 flex-col overflow-y-auto px-2.5 pb-2">
+      <nav className="scrollbar-thin flex flex-1 flex-col overflow-y-auto px-3 pb-2">
         {section(t('nav.section.monitoring'), isAdmin ? monitoring : [monitoring[0], settingsItem])}
         {isAdmin && section(t('nav.section.admin'), admin)}
       </nav>
       {isAdmin && <UpdateNotice onNavigate={onNavigate} />}
-      <div className="border-t p-2">
+      <div className="border-t border-border/60 p-2.5">
         <UserMenu onNavigate={onNavigate} />
       </div>
     </div>
@@ -150,16 +182,16 @@ export function AppShell() {
   useGlobalShortcuts({ togglePalette, isAdmin })
 
   return (
-    <div className="min-h-dvh lg:pl-60">
-      <aside className="bg-sidebar fixed inset-y-0 left-0 z-30 hidden w-60 border-r lg:block">
-        <SidebarContent />
+    <div className="min-h-dvh lg:pl-[6rem]">
+      <aside className="glass glow-bl shadow-raised fixed inset-y-3 left-3 z-30 hidden w-[4.5rem] overflow-hidden rounded-[1.75rem] border border-border lg:block">
+        <SidebarContent rail />
       </aside>
 
-      <header className="bg-background/85 sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-3 backdrop-blur-md sm:px-4 lg:px-6">
+      <header className="bg-background/65 sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border/50 px-3 backdrop-blur-xl sm:px-4 lg:px-8">
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon-sm"
-          className="lg:hidden"
+          className="rounded-xl lg:hidden"
           onClick={() => setOpen(true)}
           aria-label={t('nav.openMenu')}
         >
@@ -184,7 +216,7 @@ export function AppShell() {
         <button
           type="button"
           onClick={() => setPalette(true)}
-          className="bg-card text-muted-foreground hover:border-border-strong focus-visible:ring-ring/50 ml-1 hidden h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border pr-1.5 pl-3 text-sm shadow-xs transition-colors outline-none focus-visible:ring-[3px] sm:flex sm:max-w-[28rem]"
+          className="bg-card/70 text-muted-foreground hover:border-border-strong hover:bg-card focus-visible:ring-ring/50 ml-1 hidden h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-border pr-1.5 pl-4 text-sm shadow-xs transition-colors outline-none focus-visible:ring-[3px] sm:flex sm:max-w-[28rem]"
         >
           <Search className="size-4 shrink-0" />
           <span className="min-w-0 flex-1 truncate text-left">{t('hdr.searchPlaceholder')}</span>
@@ -198,9 +230,9 @@ export function AppShell() {
           <LiveIndicator compact />
         </div>
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon-sm"
-          className="sm:hidden"
+          className="rounded-xl sm:hidden"
           onClick={() => setPalette(true)}
           aria-label={t('search.button')}
         >
@@ -222,7 +254,7 @@ export function AppShell() {
 
       <CommandPalette open={palette} onOpenChange={setPalette} />
 
-      <main className="mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-4 sm:py-5 lg:px-6 lg:py-6">
+      <main className="mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
         <Suspense
           fallback={
             <div className="flex justify-center py-24">
@@ -249,15 +281,19 @@ export function PageHeader({
   actions?: React.ReactNode
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 lg:mb-6">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3 lg:mb-8">
       <div className="min-w-0">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
-          {count !== undefined && <span className="text-muted-foreground num text-sm">{count}</span>}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-2xl font-semibold tracking-[-0.03em] sm:text-[1.75rem]">{title}</h1>
+          {count !== undefined && (
+            <span className="text-muted-foreground num rounded-full border border-border bg-card/60 px-2.5 py-0.5 text-xs">
+              {count}
+            </span>
+          )}
         </div>
-        {description && <p className="text-muted-foreground mt-1 max-w-prose text-sm">{description}</p>}
+        {description && <p className="text-muted-foreground/90 mt-1.5 max-w-prose text-sm">{description}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   )
 }

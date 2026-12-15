@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Link2Off, Loader2 } from 'lucide-react'
@@ -29,6 +29,13 @@ export function ResetPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
+  useEffect(() => {
+    setDone(false)
+    setError(null)
+    setErrors({})
+    setPassword('')
+    setConfirm('')
+  }, [token])
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()

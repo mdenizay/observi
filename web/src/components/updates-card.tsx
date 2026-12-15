@@ -78,7 +78,7 @@ export function UpdatesCard() {
     }
   }
 
-  const updating = phase === 'applying' || info?.state === 'updating'
+  const updating = phase === 'applying' || (phase === 'idle' && info?.state === 'updating')
 
   return (
     <Card ref={ref} id="updates" className="scroll-mt-20">

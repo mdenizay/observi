@@ -130,10 +130,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]" />
+        <DialogPrimitive.Overlay className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/60 backdrop-blur-md" />
         <DialogPrimitive.Content
           onKeyDown={onKeyDown}
-          className="bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] fixed top-[12vh] left-1/2 z-50 flex max-h-[min(32rem,76vh)] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border shadow-pop duration-150"
+          className="bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] fixed top-[12vh] left-1/2 z-50 flex max-h-[min(32rem,76vh)] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-3xl border shadow-pop duration-150"
         >
           <DialogPrimitive.Title className="sr-only">{t('cmd.title')}</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">{t('cmd.placeholder')}</DialogPrimitive.Description>
@@ -171,7 +171,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                     onMouseMove={() => setActive(i)}
                     onClick={() => it.run()}
                     className={cn(
-                      'flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm',
+                      'flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition-colors',
                       i === active && 'bg-accent text-accent-foreground',
                     )}
                   >

@@ -17,7 +17,11 @@ export function AuthShell({ children, subtitle, wide }: { children: React.ReactN
       />
       <div
         aria-hidden
-        className="bg-primary/20 pointer-events-none absolute top-[18%] left-1/2 size-[34rem] -translate-x-1/2 rounded-full opacity-60 blur-[120px] dark:opacity-40"
+        className="bg-primary/25 pointer-events-none absolute -top-32 -left-24 size-[32rem] rounded-full opacity-60 blur-[130px] dark:opacity-50"
+      />
+      <div
+        aria-hidden
+        className="bg-primary/15 pointer-events-none absolute -right-24 -bottom-32 size-[28rem] rounded-full opacity-60 blur-[130px] dark:opacity-40"
       />
       <div className="absolute top-4 right-4 z-10 flex items-center gap-1">
         <LanguageSwitcher />
@@ -25,13 +29,13 @@ export function AuthShell({ children, subtitle, wide }: { children: React.ReactN
       </div>
       <div className={wide ? 'relative w-full max-w-md' : 'relative w-full max-w-sm'}>
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <BrandMark className="shadow-raised size-11 rounded-xl" />
+          <BrandMark className="shadow-raised size-12 rounded-2xl" />
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
             <p className="text-muted-foreground text-sm">{subtitle ?? t('login.subtitle')}</p>
           </div>
         </div>
-        <Card className="shadow-pop rounded-2xl py-6">
+        <Card className="glass shadow-pop rounded-3xl border-border py-6 sm:py-7">
           <CardContent className="px-6">{children}</CardContent>
         </Card>
       </div>

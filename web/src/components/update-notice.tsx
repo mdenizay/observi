@@ -5,7 +5,7 @@ import { useApplyUpdate, useFollowServerUpdate, useUpdateInfo } from '@/hooks/us
 import { useI18n } from '@/i18n'
 
 /** Compact sidebar card shown to superadmins when a newer release is available. */
-export function UpdateNotice({ onNavigate }: { onNavigate?: () => void }) {
+export function UpdateNotice({ onNavigate, compact = false }: { onNavigate?: () => void; compact?: boolean }) {
   const { t } = useI18n()
   const { data: info } = useUpdateInfo()
   const { phase, target, apply, checkAgain } = useApplyUpdate()
@@ -13,7 +13,31 @@ export function UpdateNotice({ onNavigate }: { onNavigate?: () => void }) {
 
   if (!info) return null
   const latest = target ?? info.latest
-  const updating = phase === 'applying' || info.state === 'updating'
+  const updating = phase === 'applying' || (phase === 'idle' && info.state === 'updating')
+
+  const tile =
+    'text-pending hover:bg-pending/10 focus-visible:ring-ring/50 mx-auto flex size-11 items-center justify-center rounded-2xl outline-none transition-colors focus-visible:ring-[3px]'
+  if (compact) {
+    if (phase === 'timeout')
+      return (
+        <button type="button" className={tile} title={t('upd.timeout')} aria-label={t('upd.timeout')} onClick={checkAgain}>
+          <TriangleAlert className="size-5" strokeWidth={1.75} />
+        </button>
+      )
+    if (updating)
+      return (
+        <div role="status" className={tile} title={t('upd.updating', { v: latest ?? '' })} aria-label={t('upd.updating', { v: latest ?? '' })}>
+          <Loader2 className="size-5 animate-spin" />
+        </div>
+      )
+    if (!info.available || !info.latest) return null
+    const label = `${t('upd.available')} v${info.latest}`
+    return (
+      <Link to="/settings#updates" onClick={onNavigate} className={tile} title={label} aria-label={label}>
+        <ArrowUpCircle className="size-5" strokeWidth={1.75} />
+      </Link>
+    )
+  }
 
   if (phase === 'timeout')
     return (

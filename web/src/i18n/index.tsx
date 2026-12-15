@@ -63,9 +63,9 @@ function readStoredLang(): Lang {
 async function loadDict(lang: Lang): Promise<Dictionary> {
   const cached = dictCache[lang]
   if (cached) return cached
-  const mod = await import('./tr')
-  dictCache.tr = mod.tr
-  return mod.tr
+  const dict = lang === 'tr' ? (await import('./tr')).tr : (await import('./en')).en
+  dictCache[lang] = dict
+  return dict
 }
 
 interface I18nValue {

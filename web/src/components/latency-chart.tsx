@@ -28,6 +28,44 @@ function fmtAxisMs(v: number) {
   return `${Math.round(v)}`
 }
 
+type Pt = { x: number; y: number }
+
+/** Monotone cubic (Fritsch-Carlson) path through points, without the leading "M". */
+function smoothPath(pts: Pt[]): string {
+  const n = pts.length
+  const f = (v: number) => v.toFixed(1)
+  if (n === 1) return `M${f(pts[0].x)},${f(pts[0].y)}`
+  const dx: number[] = []
+  const m: number[] = []
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(pts[i + 1].x - pts[i].x)
+    m.push(dx[i] === 0 ? 0 : (pts[i + 1].y - pts[i].y) / dx[i])
+  }
+  const tg: number[] = [m[0]]
+  for (let i = 1; i < n - 1; i++) tg.push(m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2)
+  tg.push(m[n - 2])
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) {
+      tg[i] = 0
+      tg[i + 1] = 0
+      continue
+    }
+    const a = tg[i] / m[i]
+    const b = tg[i + 1] / m[i]
+    const h = Math.hypot(a, b)
+    if (h > 3) {
+      tg[i] = (3 * a * m[i]) / h
+      tg[i + 1] = (3 * b * m[i]) / h
+    }
+  }
+  let d = `M${f(pts[0].x)},${f(pts[0].y)}`
+  for (let i = 0; i < n - 1; i++) {
+    const w = dx[i] / 3
+    d += `C${f(pts[i].x + w)},${f(pts[i].y + tg[i] * w)},${f(pts[i + 1].x - w)},${f(pts[i + 1].y - tg[i + 1] * w)},${f(pts[i + 1].x)},${f(pts[i + 1].y)}`
+  }
+  return d
+}
+
 export function LatencyChart({ beats, hours, height = 220, className }: Props) {
   const { t, lang } = useI18n()
   const [ref, width] = useWidth<HTMLDivElement>()
@@ -63,16 +101,14 @@ export function LatencyChart({ beats, hours, height = 220, className }: Props) {
     if (cur.length) segments.push(cur)
 
     const base = PAD.top + ih
-    const line = segments
-      .map((seg) => seg.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(''))
-      .join('')
+    const line = segments.map((seg) => smoothPath(seg)).join('')
     const area = segments
       .map((seg) => {
         if (seg.length === 1) {
           const p = seg[0]
           return `M${p.x - 1},${base}L${p.x - 1},${p.y}L${p.x + 1},${p.y}L${p.x + 1},${base}Z`
         }
-        const d = seg.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('')
+        const d = smoothPath(seg)
         return `${d}L${seg[seg.length - 1].x.toFixed(1)},${base}L${seg[0].x.toFixed(1)},${base}Z`
       })
       .join('')
@@ -90,6 +126,9 @@ export function LatencyChart({ beats, hours, height = 220, className }: Props) {
       i = j
     }
 
+    const avg = lat.length ? lat.reduce((a, b) => a + b, 0) / lat.length : null
+    const avgY = avg !== null ? y(avg) : null
+
     const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => ({ v: yMax * f, y: y(yMax * f) }))
     const nX = Math.max(2, Math.min(6, Math.floor(iw / 90)))
     const span = t1 - t0
@@ -99,7 +138,7 @@ export function LatencyChart({ beats, hours, height = 220, className }: Props) {
       return { x: x(t), label: showDay ? `${formatDay(t)}${hours <= 168 ? ` ${formatTime(t)}` : ''}` : formatTime(t) }
     })
 
-    return { w, h, iw, ih, x, y, line, area, bands, yTicks, xTicks, base }
+    return { w, h, iw, ih, x, y, line, area, bands, avgY, yTicks, xTicks, base }
   }, [beats, width, height, hours, lang])
 
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -140,8 +179,8 @@ export function LatencyChart({ beats, hours, height = 220, className }: Props) {
         >
           <defs>
             <linearGradient id={`g${gid}`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="var(--chart)" stopOpacity="0.35" />
-              <stop offset="100%" stopColor="var(--chart)" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="var(--chart)" stopOpacity="0.4" />
+              <stop offset="100%" stopColor="var(--chart)" stopOpacity="0" />
             </linearGradient>
           </defs>
 
@@ -195,18 +234,30 @@ export function LatencyChart({ beats, hours, height = 220, className }: Props) {
           ))}
 
           <path d={model.area} fill={`url(#g${gid})`} />
+          {model.avgY !== null && (
+            <line
+              x1={PAD.left}
+              x2={model.w - PAD.right}
+              y1={model.avgY}
+              y2={model.avgY}
+              className="stroke-muted-foreground/50"
+              strokeDasharray="4 4"
+              pointerEvents="none"
+            />
+          )}
           <path
             d={model.line}
             fill="none"
             stroke="var(--chart)"
-            strokeWidth={1.5}
+            strokeWidth={2}
+            className="chart-glow"
             strokeLinejoin="round"
             strokeLinecap="round"
           />
 
           {hb && (
             <g pointerEvents="none">
-              <line x1={hx} x2={hx} y1={PAD.top} y2={model.base} className="stroke-muted-foreground/60" />
+              <line x1={hx} x2={hx} y1={PAD.top} y2={model.base} className="stroke-muted-foreground/60" strokeWidth={1} />
               {hy !== null && (
                 <circle cx={hx} cy={hy} r={3.5} fill="var(--chart)" className="stroke-background" strokeWidth={2} />
               )}
@@ -216,15 +267,11 @@ export function LatencyChart({ beats, hours, height = 220, className }: Props) {
       )}
       {hb && model && (
         <div
-          className="bg-popover text-popover-foreground pointer-events-none absolute top-1 z-10 rounded-md border px-2.5 py-1.5 text-xs shadow-md"
-          style={
-            hx > model.w / 2
-              ? { right: model.w - hx + 10 }
-              : { left: hx + 10 }
-          }
+          className="bg-popover text-popover-foreground pointer-events-none absolute top-0 z-10 max-w-[90%] -translate-x-1/2 rounded-full border px-3 py-1 text-xs whitespace-nowrap shadow-md"
+          style={{ left: Math.min(Math.max(hx, 90), Math.max(90, model.w - 90)) }}
         >
-          <div className="text-muted-foreground">{formatDateTime(hb.t)}</div>
-          <div className="mt-0.5 flex items-center gap-2 font-medium">
+          <div className="flex items-center gap-2 font-medium">
+            <span className="text-muted-foreground font-normal">{formatDateTime(hb.t)}</span>
             <span
               className={cn(
                 'size-2 rounded-full',
@@ -233,10 +280,10 @@ export function LatencyChart({ beats, hours, height = 220, className }: Props) {
             />
             {beatLabel(hb.s)}
             <span className="tabular-nums">{formatLatency(hb.l)}</span>
+            {hb.m && (
+              <span className="text-muted-foreground max-w-40 truncate font-normal">{translateMessage(hb.m, lang)}</span>
+            )}
           </div>
-          {hb.m && (
-            <div className="text-muted-foreground mt-0.5 max-w-56 truncate">{translateMessage(hb.m, lang)}</div>
-          )}
         </div>
       )}
     </div>

@@ -38,6 +38,7 @@ import { sslReasonLabel } from '@/lib/cert'
 import { translateMessage } from '@/lib/messages'
 import type { Beat, CertInfo, DomainInfo, MonitorEvent, MonitorSummary } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { UptimeGauge } from '@/components/uptime-gauge'
 
 const ranges = [
   { hours: 1, key: 'range.1h', short: 'range.1h.short' },
@@ -48,7 +49,7 @@ const ranges = [
 
 function Section({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="bg-card shadow-card rounded-xl border p-4">
+    <section className="glass shadow-card rounded-2xl border p-4">
       <div className="mb-3 flex min-h-7 items-center justify-between gap-3">
         <h3 className="text-sm font-semibold">{title}</h3>
         {aside}
@@ -77,7 +78,7 @@ function Kpi({
     <div
       title={title}
       className={cn(
-        'bg-card shadow-card min-w-0 rounded-xl border px-3.5 py-3',
+        'glass shadow-card min-w-0 rounded-2xl border px-3.5 py-3',
         tone === 'warn' && 'border-pending/40 bg-pending/[0.05]',
         tone === 'bad' && 'border-down/40 bg-down/[0.05]',
       )}
@@ -225,6 +226,7 @@ function UptimeStrip({ monitorId, now }: { monitorId: number; now: number }) {
         <Skeleton className="h-9 w-full" />
       ) : (
         <>
+          <UptimeGauge value={overall} label={t('detail.uptime30')} className="mb-4 border-0 bg-transparent shadow-none backdrop-blur-none" />
           <div className="flex h-9 items-stretch gap-[3px]" role="img" aria-label={t('detail.uptime30')}>
             {days.map((d) => (
               <span
@@ -284,7 +286,9 @@ function Incidents({ events, loading, now, currentlyDown }: { events: MonitorEve
         <ul className="grid grid-cols-1 gap-2">
           {incidents.map((inc) => {
             const ongoing = inc.end === null && currentlyDown
-            const duration = formatDuration((inc.end ?? now) - inc.start)
+            // Without a known recovery time, only an ongoing incident has a
+            // meaningful (growing) duration; otherwise don't fake one.
+            const duration = inc.end === null ? (ongoing ? formatDuration(now - inc.start) : null) : formatDuration(inc.end - inc.start)
             return (
               <li
                 key={inc.start}
@@ -306,7 +310,7 @@ function Incidents({ events, loading, now, currentlyDown }: { events: MonitorEve
                     </Badge>
                   </div>
                   <div className="text-muted-foreground mt-0.5 min-w-0 text-xs">
-                    {ongoing ? t('detail.downFor', { duration }) : t('detail.lasted', { duration })}
+                    {duration && (ongoing ? t('detail.downFor', { duration }) : t('detail.lasted', { duration }))}
                     {inc.message && (
                       <span className="text-foreground/80 mt-0.5 block min-w-0 [overflow-wrap:anywhere]">
                         {translateMessage(inc.message, lang)}
@@ -537,7 +541,7 @@ export function MonitorDetail({ monitor: m }: { monitor: MonitorSummary }) {
       </Dialog>
 
       {/* Recent beats */}
-      <section className="bg-card shadow-card rounded-xl border p-4">
+      <section className="glass shadow-card rounded-2xl border p-4">
         <HeartbeatBar beats={m.beats} max={50} size="lg" stretch />
         <div className="text-muted-foreground mt-2.5 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs">
           <span>
@@ -585,7 +589,7 @@ export function MonitorDetail({ monitor: m }: { monitor: MonitorSummary }) {
       <Section
         title={t('detail.responseTime')}
         aside={
-          <div className="bg-muted flex rounded-lg border p-0.5" role="tablist">
+          <div className="flex gap-1.5" role="tablist">
             {ranges.map((r) => (
               <button
                 key={r.hours}
@@ -594,8 +598,8 @@ export function MonitorDetail({ monitor: m }: { monitor: MonitorSummary }) {
                 title={t(r.key)}
                 onClick={() => setHours(r.hours)}
                 className={cn(
-                  'text-muted-foreground hover:text-foreground num rounded-md px-2 py-1 text-xs font-medium transition-colors',
-                  hours === r.hours && 'bg-card text-foreground shadow-xs',
+                  'chip hover:text-foreground num cursor-pointer transition-colors',
+                  hours !== r.hours && 'text-muted-foreground',
                 )}
               >
                 {t(r.short)}

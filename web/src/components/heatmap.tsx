@@ -279,7 +279,7 @@ export function Heatmap({
           state: t(`heat.s.${nowState.get(tipItem.id) === '-' ? 'none' : ((nowState.get(tipItem.id) ?? 'u') as 'u')}` as 'heat.s.u'),
           uptime: tipItem.uptime === null ? '—' : formatUptime(tipItem.uptime, 2),
         })
-      : tip && tipItem && data
+      : tip && tipItem && data && tip.k >= 0 && tip.k < tipItem.cells.length
       ? t('heat.cell', {
           name: tipItem.name,
           time: bucketLabel(data.from + tip.k * data.bucket_ms, data.from + (tip.k + 1) * data.bucket_ms, lang),
@@ -299,17 +299,16 @@ export function Heatmap({
             <Switch checked={grouped} onCheckedChange={(v) => onChange({ grouped: v })} aria-label={t('heat.groupBy')} className="scale-90" />
             <span className="text-muted-foreground">{t('heat.groupBy')}</span>
           </label>
-          <div className="bg-muted flex rounded-lg border p-0.5" role="radiogroup" aria-label={t('heat.range')}>
+          <div className="flex gap-1.5" role="group" aria-label={t('heat.range')}>
             {RANGES.map((r) => (
               <button
                 key={r}
                 type="button"
-                role="radio"
-                aria-checked={range === r}
+                aria-pressed={range === r}
                 onClick={() => onChange({ range: r })}
                 className={cn(
-                  'text-muted-foreground focus-visible:ring-ring/50 rounded-md px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2',
-                  range === r && 'bg-card text-foreground shadow-xs',
+                  'chip focus-visible:ring-ring/50 cursor-pointer transition-colors outline-none focus-visible:ring-2',
+                  range !== r && 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 {t(`range.${r}.short` as const)}

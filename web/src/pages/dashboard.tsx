@@ -116,6 +116,7 @@ function StatusTiles({
     onClick: () => void
     className?: string
     title?: string
+    solid?: boolean
   }) => (
     <button
       key={p.key}
@@ -124,21 +125,22 @@ function StatusTiles({
       aria-pressed={p.active}
       onClick={p.onClick}
       className={cn(
-        'bg-card shadow-card hover:border-border-strong focus-visible:ring-ring/50 flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 outline-none focus-visible:ring-[3px] sm:px-4',
+        'hover:border-border-strong focus-visible:ring-ring/50 flex min-w-0 items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 outline-none focus-visible:ring-[3px] sm:px-4',
+        p.count > 0 && p.solid ? 'kpi-solid border-transparent' : 'glass shadow-card',
         p.active && cn('ring-2', p.activeCls),
         p.className,
       )}
     >
       <div className="min-w-0">
-        <div className="text-muted-foreground flex items-center gap-1.5 truncate text-xs font-medium">
+        <div className={cn('flex items-center gap-1.5 truncate text-xs font-medium', p.count > 0 && p.solid ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
           <span className={cn('size-1.5 shrink-0 rounded-full', p.dot)} />
           <span className="truncate">{p.label}</span>
         </div>
-        <div className={cn('num mt-1 text-2xl font-semibold', p.count > 0 ? p.text : 'text-foreground/70')}>
+        <div className={cn('display-num mt-1 text-3xl', p.count > 0 ? (p.solid ? 'text-primary-foreground!' : `${p.text}!`) : 'text-foreground/70!')}>
           {loaded ? p.count : <Skeleton className="h-8 w-10" />}
         </div>
       </div>
-      <p.icon className={cn('size-5 shrink-0 lg:max-xl:hidden', p.active ? p.text : 'text-muted-foreground/50')} />
+      <p.icon className={cn('size-5 shrink-0 lg:max-xl:hidden', p.count > 0 && p.solid ? 'text-primary-foreground/80' : p.active ? p.text : 'text-muted-foreground/50')} />
     </button>
   )
 
@@ -157,6 +159,7 @@ function StatusTiles({
           active: filter === s,
           activeCls: st.active,
           onClick: () => onToggle(s),
+          solid: s === 'up',
         })
       })}
       {tile({
@@ -239,7 +242,7 @@ const MonitorCard = memo(function MonitorCard({
       onClick={(e) => onPick(m.id, e)}
       aria-pressed={selectable && selecting ? checked : selected}
       className={cn(
-        'h-full w-full bg-card shadow-card focus-visible:ring-ring/50 hover:shadow-raised hover:border-border-strong flex min-w-0 flex-col gap-3 rounded-xl border p-4 text-left transition-[border-color,box-shadow,background-color] duration-150 outline-none focus-visible:ring-[3px]',
+        'h-full w-full bg-card shadow-card focus-visible:ring-ring/50 hover:shadow-raised hover:border-border-strong flex min-w-0 flex-col gap-3 rounded-2xl border p-4 text-left transition-[border-color,box-shadow,background-color] duration-150 outline-none focus-visible:ring-[3px]',
         status === 'down' && 'border-down/40 bg-down/[0.045] hover:border-down/60',
         status === 'maintenance' && 'border-maint/40 bg-maint/[0.05] hover:border-maint/60',
         paused && 'opacity-60 hover:opacity-90',
@@ -295,7 +298,7 @@ const MonitorCard = memo(function MonitorCard({
 
 function SkeletonCard() {
   return (
-    <div className="bg-card flex flex-col gap-3 rounded-xl border p-4">
+    <div className="bg-card flex flex-col gap-3 rounded-2xl border p-4">
       <div className="flex items-center gap-2">
         <Skeleton className="size-2 rounded-full" />
         <Skeleton className="h-4 flex-1" />
@@ -674,7 +677,9 @@ export function DashboardPage() {
   const selected = monitors?.find((m) => m.id === selectedId)
   // Keep the last shown monitor around so the drawer can animate out.
   const [last, setLast] = useState<MonitorSummary | undefined>(undefined)
-  if (selected && selected !== last) setLast(selected)
+  useEffect(() => {
+    if (selected) setLast(selected)
+  }, [selected])
   const drawerMonitor = selected ?? last
 
   // Unknown / inaccessible id → back to the grid.
@@ -741,8 +746,8 @@ export function DashboardPage() {
       aria-label={label}
       title={label}
       className={cn(
-        'text-muted-foreground hover:text-foreground flex h-7 w-8 items-center justify-center rounded-md transition-colors',
-        view === v && 'bg-card text-foreground shadow-xs',
+        'text-muted-foreground hover:text-foreground flex h-7 w-9 items-center justify-center rounded-full transition-colors',
+        view === v && 'bg-primary text-primary-foreground hover:text-primary-foreground',
       )}
     >
       <Icon className="size-4" />
@@ -791,14 +796,14 @@ export function DashboardPage() {
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value as Sort)}
-              className="border-input bg-card dark:bg-input/20 focus-visible:border-ring focus-visible:ring-ring/50 h-9 rounded-lg border px-2.5 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
+              className="chip focus-visible:border-ring focus-visible:ring-ring/50 h-9 px-3.5 text-sm outline-none focus-visible:ring-[3px]"
             >
               <option value="status">{t('dash.sortStatus')}</option>
               <option value="name">{t('dash.sortName')}</option>
               <option value="slowest">{t('dash.sortSlowest')}</option>
             </select>
           </label>
-          <div className="bg-muted flex rounded-lg border p-0.5" role="group" aria-label={t('view.label')}>
+          <div className="bg-muted flex rounded-full border p-0.5" role="group" aria-label={t('view.label')}>
             {viewBtn('grid', LayoutGrid, t('view.grid'))}
             {viewBtn('list', List, t('view.list'))}
           </div>

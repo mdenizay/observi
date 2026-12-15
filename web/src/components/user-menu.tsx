@@ -22,7 +22,15 @@ import { api } from '@/lib/api'
  * Bottom-of-sidebar account menu: user info, language, theme, settings and sign out.
  * `compact` renders only the avatar (mobile top bar) and opens downward.
  */
-export function UserMenu({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
+export function UserMenu({
+  compact = false,
+  side,
+  onNavigate,
+}: {
+  compact?: boolean
+  side?: 'top' | 'right' | 'bottom' | 'left'
+  onNavigate?: () => void
+}) {
   const { t, lang, setLang } = useI18n()
   const { mode, setMode } = useTheme()
   const user = useUser()
@@ -80,8 +88,9 @@ export function UserMenu({ compact = false, onNavigate }: { compact?: boolean; o
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        side={compact ? 'bottom' : 'top'}
-        align={compact ? 'end' : 'start'}
+        side={side ?? (compact ? 'bottom' : 'top')}
+        align={side === 'right' || side === 'left' ? 'end' : compact ? 'end' : 'start'}
+        sideOffset={side === 'right' || side === 'left' ? 14 : undefined}
         className="w-64 max-w-[calc(100vw-1.5rem)] min-w-60"
       >
         <div className="text-muted-foreground flex items-center justify-between gap-3 px-2 pt-1 pb-1.5 text-xs">
